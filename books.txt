@@ -3,3 +3,5 @@
 어린왕자,true
 노인과바다,true
 1984,false
+hi,true
+bey,false

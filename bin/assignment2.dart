@@ -16,15 +16,26 @@ void main(List<String> arguments) {
     print('1. 전체 도서 목록 조회');
     print('2. 도서 추가');
     print('3. 대여 가능한 도서 개수 확인');
-    stdout.write('입력 : \n');
-    print('입력 : \n');
+    print('0. 저장 및 종료');
+    stdout.write('입력 : ');
 
     String? input = stdin.readLineSync();
 
     print(input);
 
-    if (input == 1) {}
-    break; //종료기능 구현 후 제거
+    if (input == '1') {
+      showAllBooks(books);
+    } else if (input == '3') {
+      countAvailableBooks(books);
+    } else if (input == '2') {
+      addBook(books);
+    } else if (input == '0') {
+      saveBookData('books.txt', books);
+      break;
+    } else {
+      print('*잘못된 입력 입니다*');
+    }
+    //break; //종료기능 구현 후 제거
   }
 }
 
