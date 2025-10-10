@@ -5,13 +5,28 @@ import 'dart:io';
 void main() {
   List<Map<String, int>> students = loadStudentData('students.txt');
 
-  stdout.write('어떤 학생의 통계를 확인 하시겠습니까? ');
-  String? input = stdin.readLineSync();
+  String? input;
+  int? foundScore;
+  //학생 이름 및 반복 진행문
+  while (foundScore == null) {
+    stdout.write('어떤 학생의 통계를 확인 하시겠습니까? ');
+    input = stdin.readLineSync();
 
-  print('입력한 이름: $input');
-  print(students);
+    for (var student in students) {
+      if (student.containsKey(input)) {
+        foundScore = student[input];
+        break;
+      }
+    }
+      if (foundScore == null) {
+        print('잘못된 학생 이름을 입력 하셨습니다. 다시 입력해주세요!');
+      }
+  }
+
+  //print('입력한 이름: $input'); //입력 확인용 필요 없음
+  print('이름 : $input, 점수 : $foundScore');
+
   
-
 }
 
 //학생 정보 로드
