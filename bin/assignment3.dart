@@ -18,15 +18,15 @@ void main() {
         break;
       }
     }
-      if (foundScore == null) {
-        print('잘못된 학생 이름을 입력 하셨습니다. 다시 입력해주세요!');
-      }
+    if (foundScore == null) {
+      print('잘못된 학생 이름을 입력 하셨습니다. 다시 입력해주세요!');
+    }
   }
 
   //print('입력한 이름: $input'); //입력 확인용 필요 없음
   print('이름 : $input, 점수 : $foundScore');
 
-  
+  saveResults('result.txt', '이름 : $input, 점수 : $foundScore');
 }
 
 //학생 정보 로드
