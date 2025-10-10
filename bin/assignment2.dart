@@ -1,131 +1,289 @@
-// 예시 답안 (solution.dart)
 import 'dart:io';
 
 void main(List<String> arguments) {
-  // 도서 데이터를 저장할 리스트
-  List<Map<String, dynamic>> books = [];
+  final manager = LibraryManager(filePath: 'books.txt');
+  manager.bootstrap();
+}
 
-  // 프로그램 시작 시 파일에서 데이터 로드
-  print('프로그램을 시작합니다...');
-  books = loadBookData('books.txt');
+class LibraryManager {
+  LibraryManager({required this.filePath});
 
-  // 메뉴 반복
-  while (true) {
-    // TODO: 프로그램 구현
-    print('===== 도서 관리 프로그램 =====');
+  final String filePath;
+  final List<Book> _books = [];
+
+  void bootstrap() {
+    _loadBooks();
+    _menuLoop();
+  }
+
+  void _loadBooks() {
+    final file = File(filePath);
+
+    if (!file.existsSync()) {
+      print('도서 데이터 파일을 찾지 못했습니다. 새 파일을 생성합니다.');
+      file.createSync(recursive: true);
+      return;
+    }
+
+    try {
+      final lines = file.readAsLinesSync();
+      for (final rawLine in lines) {
+        final line = rawLine.trim();
+        if (line.isEmpty) {
+          continue;
+        }
+        try {
+          _books.add(Book.fromCsv(line));
+        } on FormatException catch (e) {
+          print('무시된 데이터: ${e.message}');
+        }
+      }
+
+      _books.sort((a, b) => a.title.compareTo(b.title));
+
+      print('${_books.length}권의 도서 데이터를 불러왔습니다.');
+    } catch (e) {
+      print('도서 데이터를 불러오는 데 실패했습니다: $e');
+    }
+  }
+
+  void _saveBooks() {
+    final file = File(filePath);
+
+    try {
+      final buffer = StringBuffer();
+      for (final book in _books) {
+        buffer.writeln(book.toCsv());
+      }
+      file.writeAsStringSync(buffer.toString());
+      print('변경사항을 저장했습니다.');
+    } catch (e) {
+      print('저장에 실패했습니다: $e');
+    }
+  }
+
+  void _menuLoop() {
+    print('프로그램을 시작합니다...');
+
+    while (true) {
+      _printMenu();
+      final input = _readLine('메뉴 선택: ');
+
+      if (input == null) {
+        print('\n입력이 종료되어 프로그램을 종료합니다.');
+        _saveBooks();
+        break;
+      }
+
+      switch (input) {
+        case '1':
+          _handleShowAll();
+          break;
+        case '2':
+          _handleAddBook();
+          break;
+        case '3':
+          _handleCountAvailable();
+          break;
+        case '0':
+          _saveBooks();
+          print('프로그램을 종료합니다. 이용해주셔서 감사합니다.');
+          return;
+        default:
+          print('지원하지 않는 메뉴입니다. 다시 선택해주세요.');
+      }
+    }
+  }
+
+  void _printMenu() {
+    final total = _books.length;
+    final available = _books.where((book) => book.isAvailable).length;
+
+    print('\n===== 도서 관리 프로그램 =====');
+    print('총 도서: ${total}권 | 대여 가능: ${available}권');
     print('1. 전체 도서 목록 조회');
     print('2. 도서 추가');
     print('3. 대여 가능한 도서 개수 확인');
     print('0. 저장 및 종료');
-    stdout.write('입력 : ');
-
-    String? input = stdin.readLineSync();
-
-    print(input);
-
-    if (input == '1') {
-      showAllBooks(books);
-    } else if (input == '3') {
-      countAvailableBooks(books);
-    } else if (input == '2') {
-      addBook(books);
-    } else if (input == '0') {
-      saveBookData('books.txt', books);
-      break;
-    } else {
-      print('*잘못된 입력 입니다*');
-    }
-    //break; //종료기능 구현 후 제거
   }
-}
 
-// 파일에서 도서 데이터 불러오기
-List<Map<String, dynamic>> loadBookData(String filePath) {
-  List<Map<String, dynamic>> books = [];
-
-  try {
-    final file = File(filePath);
-    final lines = file.readAsLinesSync();
-
-    for (var line in lines) {
-      final parts = line.split(',');
-      if (parts.length != 2) throw FormatException('잘못된 데이터 형식: $line');
-
-      String title = parts[0];
-      bool available = parts[1] == 'true';
-
-      books.add({'title': title, 'available': available});
+  void _handleShowAll() {
+    if (_books.isEmpty) {
+      print('\n등록된 도서가 없습니다.');
+      return;
     }
 
-    print('${books.length}권의 도서 데이터를 불러왔습니다.');
-  } catch (e) {
-    print("도서 데이터를 불러오는 데 실패했습니다: $e");
-  }
+    final maxTitleLength = _books
+        .map((book) => book.title.length)
+        .fold<int>(4, (max, length) => length > max ? length : max);
 
-  return books;
-}
+    final headerTitle = '제목'.padRight(maxTitleLength);
+    final statusHeader = '상태'.padRight(6);
+    final headerLine = '번호 | $headerTitle | $statusHeader | 최근 변경';
+    final separator = '-' * headerLine.length;
+    print('\n$separator');
+    print(headerLine);
+    print(separator);
 
-// 파일에 도서 데이터 저장하기
-void saveBookData(String filePath, List<Map<String, dynamic>> books) {
-  try {
-    final file = File(filePath);
-    String content = '';
+    for (var index = 0; index < _books.length; index++) {
+      final book = _books[index];
+      final number = (index + 1).toString().padLeft(3);
+      final titleColumn = book.title.padRight(maxTitleLength);
+      final status = book.statusLabel.padRight(6);
+      final updated = book.lastUpdated == null
+          ? '-'
+          : _formatTimestamp(book.lastUpdated!);
 
-    for (var book in books) {
-      content += '${book['title']},${book['available']}\n';
+      print('$number | $titleColumn | $status | $updated');
     }
 
-    file.writeAsStringSync(content);
-    print('변경사항이 저장되었습니다.');
-  } catch (e) {
-    print("저장에 실패했습니다: $e");
-  }
-}
-
-// 전체 도서 목록 조회
-void showAllBooks(List<Map<String, dynamic>> books) {
-  if (books.isEmpty) {
-    print('등록된 도서가 없습니다.');
-    return;
+    print(separator);
+    final availableCount = _books.where((book) => book.isAvailable).length;
+    print('총 ${_books.length}권 중 대여 가능 ${availableCount}권\n');
   }
 
-  print('\n----- 전체 도서 목록 -----');
-  for (var book in books) {
-    String status = book['available'] ? '대여 가능' : '대여중';
-    print('제목: ${book['title']}, 상태: $status');
+  void _handleAddBook() {
+    final rawTitle = _readLine('도서 제목: ');
+    if (rawTitle == null) {
+      print('입력이 취소되었습니다.');
+      return;
+    }
+
+    final title = rawTitle.trim();
+    if (title.isEmpty) {
+      print('제목을 입력해주세요.');
+      return;
+    }
+
+    if (_books.any((book) => book.title == title)) {
+      print('이미 등록된 도서입니다. 다른 제목을 입력해주세요.');
+      return;
+    }
+
+    final availabilityInput = _readLine(
+      '대여 가능 여부 (Y/N, 기본값: Y): ',
+      allowEmpty: true,
+    );
+    if (availabilityInput == null) {
+      print('입력이 취소되었습니다.');
+      return;
+    }
+
+    final availability = _parseAvailability(availabilityInput);
+    if (availability == null) {
+      print('대여 가능 여부는 Y/N 또는 true/false로 입력해주세요.');
+      return;
+    }
+
+    final newBook = Book(title, availability);
+    _books.add(newBook);
+    _books.sort((a, b) => a.title.compareTo(b.title));
+    print('「$title」 도서를 추가했습니다.');
   }
-}
 
-// 도서 추가
-void addBook(List<Map<String, dynamic>> books) {
-  stdout.write('도서 제목: ');
-  String? title = stdin.readLineSync();
+  void _handleCountAvailable() {
+    if (_books.isEmpty) {
+      print('등록된 도서가 없습니다.');
+      return;
+    }
 
-  stdout.write('대여 가능 여부 (true/false): ');
-  String? availableInput = stdin.readLineSync();
-
-  if (availableInput == 'true' || availableInput == 'false') {
-    bool available = availableInput == 'true';
-    books.add({'title': title, 'available': available});
-    print('「$title」 도서가 추가되었습니다.');
-  } else {
-    print('대여 가능 여부는 true 또는 false로 입력해주세요.');
-  }
-}
-
-// 대여 가능한 도서 개수 확인
-void countAvailableBooks(List<Map<String, dynamic>> books) {
-  if (books.isEmpty) {
-    print('등록된 도서가 없습니다.');
-    return;
+    final count = _books.where((book) => book.isAvailable).length;
+    print('현재 대여 가능한 도서는 총 ${count}권입니다.');
   }
 
-  int count = 0;
-  for (var book in books) {
-    if (book['available'] == true) {
-      count++;
+  String? _readLine(String prompt, {bool allowEmpty = false}) {
+    while (true) {
+      stdout.write(prompt);
+      final input = stdin.readLineSync();
+
+      if (input == null) {
+        return null;
+      }
+
+      final value = input.trim();
+      if (value.isEmpty && !allowEmpty) {
+        print('값을 입력해주세요.');
+        continue;
+      }
+
+      return value;
     }
   }
 
-  print('현재 대여 가능한 도서: $count권');
+  bool? _parseAvailability(String value) {
+    if (value.isEmpty) {
+      return true;
+    }
+
+    switch (value.toLowerCase()) {
+      case 'y':
+      case 'yes':
+      case 'true':
+      case '1':
+        return true;
+      case 'n':
+      case 'no':
+      case 'false':
+      case '0':
+        return false;
+      default:
+        return null;
+    }
+  }
+
+  String _formatTimestamp(DateTime timestamp) {
+    final twoDigits = (int value) => value.toString().padLeft(2, '0');
+    final date =
+        '${timestamp.year}-${twoDigits(timestamp.month)}-${twoDigits(timestamp.day)}';
+    final time = '${twoDigits(timestamp.hour)}:${twoDigits(timestamp.minute)}';
+    return '$date $time';
+  }
+}
+
+class Book {
+  Book(this.title, this.isAvailable) : lastUpdated = DateTime.now();
+
+  factory Book.fromCsv(String line) {
+    final parts = line.split(',');
+    if (parts.length != 2) {
+      throw FormatException('잘못된 데이터 형식: $line');
+    }
+
+    final title = parts[0].trim();
+    if (title.isEmpty) {
+      throw FormatException('제목이 비어 있습니다.');
+    }
+
+    final availableFlag = parts[1].trim().toLowerCase();
+    final isAvailable = _parseAvailabilityFlag(availableFlag);
+
+    final book = Book(title, isAvailable);
+    book.lastUpdated = null;
+    return book;
+  }
+
+  final String title;
+  bool isAvailable;
+  DateTime? lastUpdated;
+
+  String get statusLabel => isAvailable ? '대여 가능' : '대여 중';
+
+  String toCsv() => '$title,$isAvailable';
+
+  static bool _parseAvailabilityFlag(String value) {
+    switch (value) {
+      case 'true':
+      case '1':
+      case 'y':
+      case 'yes':
+        return true;
+      case 'false':
+      case '0':
+      case 'n':
+      case 'no':
+        return false;
+      default:
+        throw FormatException('잘못된 대여 상태 값: $value');
+    }
+  }
 }
