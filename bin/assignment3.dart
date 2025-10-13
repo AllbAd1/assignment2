@@ -1,21 +1,21 @@
 import 'dart:io';
 
-class Score {
+class Score { //studentscore 클래스 선언
   int score;
 
   Score(this.score);
 
-  void showInfo() {
+  void showInfo() { 
     print('점수: $score');
   }
 }
 
-class StudentSocre extends Score {
+class StudentSocre extends Score {  
   String name;
 
   StudentSocre(this.name, int score) : super(score);
 
-  @override
+  @override //studentscore 클래스에 showinfo 상속 후에 기능으로 이름 출력 기능 상속
   void showInfo() {
     print('이름: $name, 점수: $score');
   }
@@ -33,9 +33,9 @@ void main() {
       print('잘못된 학생 이름을 입력 하셨습니다. 다시 입력해주세요!');
       continue;
     }
-    try {
+    try { //input 에 들어온 값을 비교해서 selected 에 넘겨줌
       selected = students.firstWhere((s) => s.name == input);
-    } catch (e) {
+    } catch (e) { //비교 해서 같은 값이 들어오 않았을 때 오류를 잡아주기 위해서 사용
       selected = null;
     }
 
