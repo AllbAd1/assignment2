@@ -21,7 +21,7 @@ void main() {
             maxStudent = higeStudent.name;
           }
         }
-        print('이름: $maxStudent, 점수: $maxScore');
+        print('우수생: $maxStudent, 점수: $maxScore');
         break;
       case '2':
         int total = 0; //비어있는 변수 선언
